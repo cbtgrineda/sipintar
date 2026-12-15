@@ -148,7 +148,7 @@ const MN=[['dash','Dashboard'],['siswa','Data Siswa'],['guru','Data Guru'],['pen
 function shell(){const m=ROLE=='it'?MN:[['mon','Monitoring Live']];
 A.innerHTML=`<div class=hd>${logo()}<b style="font-size:20px">Sistem SIPINTAR</b><span class=sn>${esc(C.sekolah)}</span><span style="flex:1"></span><span>${ROLE=='it'?'Tim IT CBT':'Pengawas'}</span><button class=bs onclick=home()>Logout</button></div>
 <div class=lay><nav>${m.map(([k,l])=>`<a id=m_${k} onclick="go('${k}')">${l}</a>`).join('')}</nav><main id=main></main></div>`;go(m[0][0])}
-function go(k){stop();document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.id=='m_'+k));const F={dash,mon,pel,hasil,set};F[k]?F[k]():crud(k)}
+function go(k){stop();document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.id=='m_'+k));const F={dash:dashA,mon,pel,hasil,set};F[k]?F[k]():crud(k)}
 
 /* ====== DASHBOARD & MONITORING ====== */
 const stt=s=>s.status=='mengerjakan'&&Date.now()-s.upd>20000?'tidak aktif':s.status,wr={mengerjakan:'#2f9e5b',selesai:'#3b5bdb','tidak aktif':'#868e96',terkunci:'#d6336c'};
@@ -161,7 +161,7 @@ async function kode(id){const s=await DB.get('sessions',id);s.kode=r6();await DB
 async function tmb(id){const m=+prompt('Tambah waktu (menit):','10');if(!m)return;const s=await DB.get('sessions',id);s.end+=m*60000;await DB.put('sessions',s);REF()}
 async function rst(id){if(!confirm('Reset peserta ini agar bisa melanjutkan/mengulang?'))return;const s=await DB.get('sessions',id);if(s.status=='selesai')await DB.rm('hasil',id);s.status='tidak aktif';s.kode='';s.upd=0;if(s.end<Date.now())s.end=Date.now()+10*60000;await DB.put('sessions',s);REF()}
 function mon(){$('#main').innerHTML=`<h2>Monitoring Live <span class=live>● Update tiap 5 detik</span></h2><div class=box id=mt></div>`;monLoop()}
-async function dash(){await loadR();const ss=await DB.all('sessions'),mx=Math.max(1,...R.mapel.map(m=>ss.filter(s=>s.mapelId==m.id).length));
+async function dashA(){await loadR();const ss=await DB.all('sessions'),mx=Math.max(1,...R.mapel.map(m=>ss.filter(s=>s.mapelId==m.id).length));
 $('#main').innerHTML=`<h2>Dashboard Admin</h2><div class=cards>${[['Total Siswa',R.siswa.length],['Total Guru',R.guru.length],['Total Ruang',R.ruang.length],['Ujian Aktif',ss.filter(s=>stt(s)=='mengerjakan').length]].map(([a,b])=>`<div class=card><small>${a}</small><h1>${b}</h1></div>`).join('')}</div>
 <div class=box><h3>Grafik Kehadiran Ujian</h3>${R.mapel.map(m=>{const n=ss.filter(s=>s.mapelId==m.id).length;return`<div class=bar><span style="width:150px">${esc(m.nama)}</span><i style="width:${n*100/mx*.6}%;min-width:3px"></i>${n}</div>`}).join('')||'Belum ada data.'}</div>
 <div class=box><h3>Monitoring Live Ujian <span class=live>● Live</span></h3><div id=mt></div></div>`;monLoop()}
