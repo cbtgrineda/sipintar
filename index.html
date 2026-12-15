@@ -94,7 +94,7 @@ if(!NOFS)try{await document.documentElement.requestFullscreen()}catch(e){}
 shield=true;exam();if(S.status=='terkunci')lockUI()}
 function exam(){A.innerHTML=`<div class=xh><b>${esc(S.mapel)}</b><span>${esc(S.nama)} • ${esc(S.kelas)}</span><b id=tm></b><button class=bs onclick=out()>Keluar</button></div>
 <div class=xb><div class=xq id=xq></div><div class=xn><b>Nomor Soal</b><div class=grid id=gr style="margin:8px 0"></div>
-<small>🔵 terjawab &nbsp; 🟡 ragu-ragu</small><button class="btn ok" style="width:100%;margin-top:10px" onclick=submit()>Kirim Jawaban</button></div></div><div class=ov id=ov hidden></div>`;
+<small>🔵 terjawab &nbsp; 🟡 ragu-ragu</small></div></div><div class=ov id=ov hidden></div>`;
 show(S.i||0);clearInterval(tk);tk=setInterval(tick,1000);tick()}
 const isA=id=>{const a=S.jawab[id];return Array.isArray(a)?a.some(x=>x):!!a};
 function grid(){$('#gr').innerHTML=S.order.map((id,i)=>`<b class="${isA(id)?'a':''} ${S.ragu[id]?'r':''} ${i==S.i?'c':''}" onclick=show(${i})>${i+1}</b>`).join('')}
@@ -107,7 +107,7 @@ else if(q.tipe=='isian')h+=`<input value="${esc(a||'')}" placeholder="Jawaban si
 else if(q.tipe=='esai')h+=`<textarea rows=8 placeholder="Tulis jawaban" oninput="setA('${id}',this.value)">${esc(a||'')}</textarea>`;
 else if(q.tipe=='jodoh'){const rs=P.map(p=>o[p].split('=')[1]?.trim());h+=o.map((x,i)=>`<label>${esc(x.split('=')[0])}<select onchange="setI('${id}',${i},this.value)"><option value="">-pilih-</option>${rs.map(r=>`<option ${a&&a[i]==r?'selected':''}>${esc(r)}</option>`).join('')}</select></label>`).join('')}
 else if(q.tipe=='urut')h+='<small>Isi nomor urutan yang benar pada setiap pernyataan.</small>'+P.map(p=>`<label class=op><input type=number min=1 style="width:70px" value="${a&&a[p]||''}" oninput="setI('${id}',${p},this.value)">${esc(o[p])}</label>`).join('');
-$('#xq').innerHTML=`<b>Soal ${i+1} dari ${S.order.length}</b><p style="font-size:17px;white-space:pre-wrap">${esc(q.teks)}</p>${h}<div class=tb style="margin-top:14px"><button class=btn ${i?'':'disabled'} onclick=show(${i-1})>Sebelumnya</button><button class="btn wr" onclick="ragu('${id}')">${S.ragu[id]?'Batal Ragu':'Ragu-Ragu'}</button><button class=btn ${i<S.order.length-1?'':'disabled'} onclick=show(${i+1})>Selanjutnya</button></div>`;grid()}
+$('#xq').innerHTML=`<b>Soal ${i+1} dari ${S.order.length}</b><p style="font-size:17px;white-space:pre-wrap">${esc(q.teks)}</p>${h}<div class=tb style="margin-top:14px"><button class=btn ${i?'':'disabled'} onclick=show(${i-1})>Sebelumnya</button><button class="btn wr" onclick="ragu('${id}')">${S.ragu[id]?'Batal Ragu':'Ragu-Ragu'}</button>${i<S.order.length-1?`<button class=btn onclick=show(${i+1})>Selanjutnya</button>`:`<button class="btn ok" onclick=submit()>Kirim Jawaban</button>`}</div>`;grid()}
 let sv=0;const sav=()=>{clearTimeout(sv);sv=setTimeout(()=>DB.put('sessions',S).catch(()=>{}),1200);grid()};
 const setA=(id,v)=>{S.jawab[id]=v;sav()},setK=(id,l,c)=>{const a=new Set(S.jawab[id]||[]);c?a.add(l):a.delete(l);S.jawab[id]=[...a];sav()},setI=(id,i,v)=>{const a=S.jawab[id]||[];a[i]=v;S.jawab[id]=a;sav()},ragu=id=>{S.ragu[id]=!S.ragu[id];show(S.i);sav()};
 const fmt=ms=>{ms=Math.max(0,ms)/1000|0;return[ms/3600|0,ms/60%60|0,ms%60].map(x=>String(x).padStart(2,'0')).join(':')};
@@ -136,7 +136,8 @@ const norm=s=>String(s||'').trim().toLowerCase();
 function score(q,a){const o=(q.opsi||'').split('\n').filter(x=>x.trim()),k=q.kunci||'';
 switch(q.tipe){case'pg':case'pgm':case'bs':return a==k;case'pgk':return(a||[]).slice().sort().join()==k.split(',').map(x=>x.trim()).sort().join();
 case'isian':return k.split('|').map(norm).includes(norm(a));case'jodoh':return!!a&&o.every((l,i)=>a[i]==l.split('=')[1]?.trim());case'urut':return!!a&&o.every((_,i)=>+a[i]==i+1);default:return null}}
-async function submit(auto){if(!auto&&!confirm('Kirim jawaban sekarang? Jawaban tidak dapat diubah.'))return;
+async function submit(auto){if(!auto){const ko=S.order.map((id,i)=>isA(id)?0:i+1).filter(Boolean),rg=S.order.filter(id=>S.ragu[id]).length;
+if(!confirm((ko.length?'⚠ Masih ada '+ko.length+' soal belum dijawab (nomor '+ko.slice(0,15).join(', ')+(ko.length>15?', ...':'')+').\n':'')+(rg?'⚠ '+rg+' soal masih ditandai ragu-ragu.\n':'')+'\nKirim jawaban sekarang? Jawaban tidak dapat diubah.'))return}
 let au=0,tot=0,es=0;S.order.forEach(id=>{const q=QS[id],b=+q.bobot||1;tot+=b;const r=score(q,S.jawab[id]);if(r===null)es=1;else if(r)au+=b});
 const nilai=Math.round(au/tot*1000)/10,h=await DB.get('hasil',S.id)||{};
 try{await DB.put('hasil',{...h,id:S.id,no:S.no,nama:S.nama,kelas:S.kelas,mapel:S.mapel,mapelId:S.mapelId,auto:au,total:tot,esai:h.esai||0,punyaEsai:es,nilai,rilis:!!h.rilis,jawab:S.jawab,tgl:Date.now()})}catch(e){if(!auto)alert('Gagal mengirim jawaban: '+e.message+'\nPeriksa koneksi internet lalu klik Kirim Jawaban lagi.');return}
