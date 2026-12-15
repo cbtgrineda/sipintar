@@ -82,11 +82,11 @@ ${tab=='n'?`<div class=box><table><tr><th>Mapel</th><th>Nilai</th></tr>${hs.map(
 /* ====== PELAKSANAAN UJIAN ====== */
 async function mulai(mid,ok){if(!await tokOK(ME.token,mid))return alert('Token tidak berlaku untuk ujian ini.');const jm=await jadwalMsg(mid);if(jm)return alert(jm);
 const inf=(await DB.all('info')).filter(i=>i.aktif!=='Tidak'&&i.mapelId==mid);if(inf.length&&!ok){const mm=(await DB.all('mapel')).find(x=>x.id==mid)||{};A.innerHTML=`<div class=hd>${logo()}<b>SIPINTAR</b><span style="flex:1"></span><span>${esc(ME.nama)} • ${esc(ME.kelas)}</span></div><main><h2>Informasi Ujian</h2><p><b>${esc(mm.nama)}</b></p>${inf.map(i=>`<div class=box style="background:#fff"><b>📢 ${esc(i.judul)}</b><p style="white-space:pre-wrap">${esc(i.isi)}</p></div>`).join('')}<div class=tb style="margin-top:14px"><button class=btn onclick="dash('u')">Kembali</button><button class="btn ok" onclick="mulai('${mid}',1)">Saya sudah membaca, Mulai Mengerjakan</button></div></main>`;return}
-const mp=(await DB.all('mapel')).find(x=>x.id==mid),qs=(await DB.all('soal')).filter(q=>q.mapelId==mid&&q.aktif!=='Tidak').sort((a,b)=>a.id.localeCompare(b.id));
+const mp=(await DB.all('mapel')).find(x=>x.id==mid),qs=(await DB.all('soal')).filter(q=>q.mapelId==mid&&q.aktif!=='Tidak').map(nq).sort((a,b)=>a.id.localeCompare(b.id));
 if(!qs.length)return alert('Soal belum tersedia / belum diaktifkan.');QS={};qs.forEach(q=>QS[q.id]=q);
 const id=ME.no+'_'+mid,ex=await DB.get('sessions',id);
 if(ex&&ex.status=='selesai')return alert('Anda sudah menyelesaikan ujian ini.');
-if(ex){S=ex;if(S.status!='terkunci')S.status='mengerjakan'}
+if(ex){S=ex;if(S.status!='terkunci')S.status='mengerjakan';S.perm=S.perm||{};qs.forEach(q=>{if(!S.order.includes(q.id)){S.order.push(q.id);const ix=(q.opsi||'').split('\n').filter(x=>x.trim()).map((_,i)=>i);S.perm[q.id]=(mp.acakJawab=='Ya'||q.tipe=='jodoh'||q.tipe=='urut')?shuf(ix):ix}})}
 else{const perm={};qs.forEach(q=>{const ix=(q.opsi||'').split('\n').filter(x=>x.trim()).map((_,i)=>i);perm[q.id]=(mp.acakJawab=='Ya'||q.tipe=='jodoh'||q.tipe=='urut')?shuf(ix):ix});
 S={id,nama:ME.nama,kelas:ME.kelas,no:ME.no,mapelId:mid,mapel:mp.nama,status:'mengerjakan',end:Date.now()+(mp.durasi||60)*60000,pel:0,jawab:{},ragu:{},order:mp.acakSoal=='Ya'?shuf(qs.map(q=>q.id)):qs.map(q=>q.id),perm,i:0,kode:'',upd:Date.now()}}
 S.order=S.order.filter(x=>QS[x]);S.upd=Date.now();await DB.put('sessions',S);
@@ -134,6 +134,7 @@ document.addEventListener('keydown',e=>{if(!shield)return;const k=e.key;if(k=='F
 function out(){if(!confirm('Anda yakin akan keluar?'))return;S.status='tidak aktif';DB.put('sessions',S);fin();home()}
 function fin(){shield=false;back();clearInterval(tk);if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 const norm=s=>String(s||'').trim().toLowerCase();
+const nt=q=>q.tipe=='bs'&&(q.opsi||'').split('\n').some(x=>x.trim())?'bsm':q.tipe,nq=q=>({...q,tipe:nt(q)});
 function sc(q,a){if(q.tipe=='bsm'){const o=(q.opsi||'').split('\n').filter(x=>x.trim()),kk=(q.kunci||'').split(',').map(x=>x.trim());return o.length&&a?o.filter((_,i)=>a[i]==kk[i]).length/o.length:0}const r=score(q,a);return r===null?null:r?1:0}
 function score(q,a){const o=(q.opsi||'').split('\n').filter(x=>x.trim()),k=q.kunci||'';
 switch(q.tipe){case'pg':case'pgm':case'bs':return a==k;case'pgk':return(a||[]).slice().sort().join()==k.split(',').map(x=>x.trim()).sort().join();
@@ -195,7 +196,7 @@ ${col=='siswa'?` <button class="btn sm wr" onclick="kartu('${r.id}')">Cetak Kart
 const flt=v=>document.querySelectorAll('#main tr+tr').forEach(r=>r.style.display=r.textContent.toLowerCase().includes(v.toLowerCase())?'':'none');
 function frm(col,id){const r=ROWS.find(x=>x.id==id)||{aktif:'Ya',bobot:1,tipe:'pg'};$('#dlg').style.maxWidth='';$('#dlg').innerHTML=`<form method=dialog onsubmit="return false"><h3>${id?'Ubah':'Tambah'} ${SC[col].t}</h3>${SC[col].f.map(f=>fld(f,r[f[0]])).join('')}<div class=tb><button class="btn ok" onclick="sv_('${col}','${id||''}')">Simpan</button><button class="btn rd" onclick="$('#dlg').close()">Batal</button></div></form>`;$('#dlg').showModal()}
 async function sv_(col,id){const o={...(ROWS.find(r=>r.id==id)||{})};for(const f of SC[col].f){const k=f[0],e=$('#f_'+k);o[k]=f[2]=='img'?(e.files[0]?await img(e.files[0]):$('#h_'+k).value):e.value}
-if(col=='soal'&&o.tipe=='bsm'){const n=(o.opsi||'').split('\n').filter(x=>x.trim()).length,kk=(o.kunci||'').split(',').map(x=>x.trim()).filter(Boolean);if(!n||kk.length!=n||kk.some(x=>x!='B'&&x!='S'))return alert('Soal Benar/Salah majemuk: tulis tiap pernyataan di baris sendiri pada kolom Opsi, lalu isi Kunci '+n+' huruf B atau S dipisah koma, sesuai jumlah pernyataan (contoh: B,S,B).')}
+if(col=='soal'&&(o.tipe=='bsm'||(o.tipe=='bs'&&(o.opsi||'').trim()))){const n=(o.opsi||'').split('\n').filter(x=>x.trim()).length,kk=(o.kunci||'').split(',').map(x=>x.trim()).filter(Boolean);if(!n||kk.length!=n||kk.some(x=>x!='B'&&x!='S'))return alert('Soal Benar/Salah majemuk: tulis tiap pernyataan di baris sendiri pada kolom Opsi, lalu isi Kunci '+n+' huruf B atau S dipisah koma, sesuai jumlah pernyataan (contoh: B,S,B).')}
 if(col=='jadwal'&&!o.token)o.token=rtok();await DB.put(col,o);$('#dlg').close();crud(col)}
 async function del(col,id){if(confirm('Hapus data ini?')){await DB.rm(col,id);crud(col)}}
 async function tog(id){const m=ROWS.find(x=>x.id==id);m.aktif=m.aktif=='Tidak'?'Ya':'Tidak';await DB.put('mapel',m);crud('mapel')}
@@ -218,7 +219,7 @@ $('#main').innerHTML=`<h2>Rekap Pelanggaran</h2><div class=tb><select style="max
 const cpy=()=>navigator.clipboard.writeText('NAMA\tKELAS\tJUMLAH PELANGGARAN\n'+PL.map(x=>[x.nama,x.kelas,x.n].join('\t')).join('\n')).then(()=>alert('Rekap tersalin. Tempel di Excel.'));
 async function dtl(i){const x=PL[i],lg=(await DB.all('log')).filter(l=>x.sid.includes(l.sid)).sort((a,b)=>a.t-b.t);alert(x.nama+'\n'+lg.map(l=>new Date(l.t).toLocaleString('id-ID')+' - '+l.mapel+' - '+l.alasan).join('\n'))}
 let HM='',HK='';
-async function rebuild(){const ss=(await DB.all('sessions')).filter(s=>s.status=='selesai'),hs=new Set((await DB.all('hasil')).map(h=>h.id));for(const s of ss){if(hs.has(s.id)||s.hd)continue;let au=0,tot=0,es=0;for(const id of s.order||[]){const q=R.soal.find(x=>x.id==id);if(!q)continue;const b=+q.bobot||1;tot+=b;const r=sc(q,(s.jawab||{})[id]);if(r===null)es=1;else au+=b*r}au=Math.round(au*100)/100;if(tot)await DB.put('hasil',{id:s.id,no:s.no,nama:s.nama,kelas:s.kelas,mapel:s.mapel,mapelId:s.mapelId,auto:au,total:tot,esai:0,punyaEsai:es,nilai:Math.round(au/tot*1000)/10,rilis:false,jawab:s.jawab||{},tgl:s.upd})}}
+async function rebuild(){const ss=(await DB.all('sessions')).filter(s=>s.status=='selesai'),hs=new Set((await DB.all('hasil')).map(h=>h.id));for(const s of ss){if(hs.has(s.id)||s.hd)continue;let au=0,tot=0,es=0;for(const id of s.order||[]){const q0=R.soal.find(x=>x.id==id);if(!q0)continue;const q=nq(q0);const b=+q.bobot||1;tot+=b;const r=sc(q,(s.jawab||{})[id]);if(r===null)es=1;else au+=b*r}au=Math.round(au*100)/100;if(tot)await DB.put('hasil',{id:s.id,no:s.no,nama:s.nama,kelas:s.kelas,mapel:s.mapel,mapelId:s.mapelId,auto:au,total:tot,esai:0,punyaEsai:es,nilai:Math.round(au/tot*1000)/10,rilis:false,jawab:s.jawab||{},tgl:s.upd})}}
 async function hasil(){await loadR();try{await rebuild()}catch(e){}let H=await DB.all('hasil');H=H.filter(h=>(!HM||h.mapelId==HM)&&(!HK||h.kelas==HK)).sort((a,b)=>a.nama.localeCompare(b.nama));window.HL=H;
 $('#main').innerHTML=`<h2>Hasil & Laporan</h2><div class=tb><select style="max-width:200px" onchange="HM=this.value;hasil()"><option value="">Semua mapel</option>${R.mapel.map(m=>`<option value="${m.id}" ${HM==m.id?'selected':''}>${esc(m.nama)}</option>`).join('')}</select>
 <select style="max-width:160px" onchange="HK=this.value;hasil()"><option value="">Semua kelas</option>${R.kelas.map(k=>`<option ${HK==k.nama?'selected':''}>${esc(k.nama)}</option>`).join('')}</select>
@@ -248,7 +249,7 @@ const kt=q=>{const o=(q.opsi||'').split('\n').filter(x=>x.trim());return q.tipe=
 const at=a=>Array.isArray(a)?a.map(x=>x??'').join(', '):String(a??'');
 const stq=(q,h)=>{const a=(h.jawab||{})[q.id];if(emp(a))return'kosong';const r=sc(q,a);return r===null?'esai':r==1?'benar':r==0?'salah':'sebagian'};
 const IC={sebagian:'◐ Sebagian',benar:'✔ Benar',salah:'✘ Salah',kosong:'– Kosong',esai:'✎ Esai'};
-async function anal(){await loadR();const H0=(await DB.all('hasil')).filter(h=>(!AM||h.mapelId==AM)&&(!AK||h.kelas==AK)&&(!AQ||h.nama.toLowerCase().includes(AQ.toLowerCase()))).sort((a,b)=>a.nama.localeCompare(b.nama)),Q=R.soal.filter(q=>q.mapelId==AM).sort((a,b)=>a.id.localeCompare(b.id));
+async function anal(){await loadR();const H0=(await DB.all('hasil')).filter(h=>(!AM||h.mapelId==AM)&&(!AK||h.kelas==AK)&&(!AQ||h.nama.toLowerCase().includes(AQ.toLowerCase()))).sort((a,b)=>a.nama.localeCompare(b.nama)),Q=R.soal.filter(q=>q.mapelId==AM).map(nq).sort((a,b)=>a.id.localeCompare(b.id));
 const cnt=h=>{const c={benar:0,salah:0,kosong:0,esai:0,sebagian:0};Q.forEach(q=>c[stq(q,h)]++);return c};
 const H=H0.filter(h=>{if(!AF)return true;const c=cnt(h);return AF=='salah'?c.salah+c.sebagian>0:AF=='benar'?c.salah+c.sebagian+c.kosong==0:c.kosong>0});window.AH=H;window.AQL=Q;let T='',AR=[];
 if(!AM)T='<p>Pilih mata pelajaran terlebih dahulu.</p>';
