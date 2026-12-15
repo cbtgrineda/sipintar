@@ -55,8 +55,8 @@ const logo=()=>`<img src="${C.logo||DLOGO}">`;
 const img=f=>new Promise(r=>{const i=new Image;i.onload=()=>{const c=document.createElement('canvas'),m=Math.min(1,220/Math.max(i.width,i.height));c.width=i.width*m;c.height=i.height*m;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.8))};i.src=URL.createObjectURL(f)});
 async function loadC(){C=await DB.get('settings','cfg')||{id:'cfg',token:'123456',pinIT:'1234',pinPw:'4321',sekolah:'SMP PGRI 9 Sidoarjo',alamat:'Sidoarjo, Jawa Timur',kepsek:'Nama Kepala Sekolah',logo:''}}
 async function loadR(){for(const c of['siswa','guru','pengawas','kelas','mapel','tugas','ruang','jadwal','soal'])R[c]=await DB.all(c)}
-async function avail(){const[m,j]=await Promise.all([DB.all('mapel'),DB.all('jadwal')]),n=Date.now();
-return m.filter(x=>x.aktif!=='Tidak'&&(js=>!js.length||js.some(y=>n>=+new Date(y.mulai)&&n<=+new Date(y.selesai)))(j.filter(y=>y.mapelId==x.id&&y.mulai&&y.selesai)))}
+async function avail(){return(await DB.all('mapel')).filter(x=>x.aktif!=='Tidak')}
+async function jadwalMsg(mid){const n=Date.now(),js=(await DB.all('jadwal')).filter(y=>y.mapelId==mid&&y.mulai&&y.selesai);if(!js.length||js.some(y=>n>=+new Date(y.mulai)&&n<=+new Date(y.selesai)))return'';const f=d=>new Date(d).toLocaleString('id-ID');return'Ujian belum dibuka atau sudah ditutup.\nJadwal: '+f(js[0].mulai)+' s.d. '+f(js[0].selesai)+'\nJam perangkat Anda sekarang: '+f(n)}
 async function tokOK(t,mid){if(t===C.token)return true;return(await DB.all('jadwal')).some(j=>j.token===t&&(!mid||j.mapelId==mid))}
 
 /* ====== HALAMAN DEPAN PESERTA ====== */
@@ -70,7 +70,7 @@ A.innerHTML=`<div class=home><div class=hc><div style="text-align:center;font-si
 function home2(e){document.querySelectorAll('.chip').forEach(c=>c.classList.remove('on'));e.classList.add('on')}
 async function loginS(){const n=$('#f_n').value.trim(),k=$('#f_k').value.trim(),no=$('#f_no').value.trim(),t=$('#f_t').value.trim(),er=x=>$('#er').textContent=x;
 if(!n||!k||!no||!t)return er('Lengkapi nama, kelas, nomor peserta, dan token.');
-if(!await tokOK(t,selM))return er('Token salah atau jadwal ujian belum dibuka.');
+if(!await tokOK(t,selM))return er('Token salah atau tidak berlaku untuk mapel ini.');if(selM){const jm=await jadwalMsg(selM);if(jm)return er(jm.replace(/\n/g,' | '))}
 const sw=await DB.all('siswa');if(sw.length&&!sw.some(s=>s.nis==no))return er('Nomor peserta tidak terdaftar.');
 ME={nama:n,kelas:k,no,token:t};dash('u')}
 async function dash(tab){stop();const m=await avail(),hs=(await DB.all('hasil')).filter(h=>h.no==ME.no&&h.rilis);
@@ -80,7 +80,7 @@ ${tab=='n'?`<div class=box><table><tr><th>Mapel</th><th>Nilai</th></tr>${hs.map(
 `<div class=cards>${m.map(x=>`<div class=card><b>${esc(x.nama)}</b><p>Durasi ${x.durasi||60} menit</p><button class="btn ok" onclick="mulai('${x.id}')">Mulai Ujian</button></div>`).join('')||'<p>Tidak ada ujian yang tersedia sekarang.</p>'}</div>`}</main>`}
 
 /* ====== PELAKSANAAN UJIAN ====== */
-async function mulai(mid){if(!await tokOK(ME.token,mid))return alert('Token tidak berlaku untuk ujian ini.');
+async function mulai(mid){if(!await tokOK(ME.token,mid))return alert('Token tidak berlaku untuk ujian ini.');const jm=await jadwalMsg(mid);if(jm)return alert(jm);
 const mp=(await DB.all('mapel')).find(x=>x.id==mid),qs=(await DB.all('soal')).filter(q=>q.mapelId==mid&&q.aktif!=='Tidak');
 if(!qs.length)return alert('Soal belum tersedia / belum diaktifkan.');QS={};qs.forEach(q=>QS[q.id]=q);
 const id=ME.no+'_'+mid,ex=await DB.get('sessions',id);
