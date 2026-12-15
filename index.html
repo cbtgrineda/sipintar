@@ -56,7 +56,7 @@ const img=f=>new Promise(r=>{const i=new Image;i.onload=()=>{const c=document.cr
 async function loadC(){C=await DB.get('settings','cfg')||{id:'cfg',token:'123456',pinIT:'1234',pinPw:'4321',sekolah:'SMP PGRI 9 Sidoarjo',alamat:'Sidoarjo, Jawa Timur',kepsek:'Nama Kepala Sekolah',logo:''}}
 async function loadR(){for(const c of['siswa','guru','pengawas','kelas','mapel','tugas','ruang','jadwal','soal'])R[c]=await DB.all(c)}
 async function avail(){return(await DB.all('mapel')).filter(x=>x.aktif!=='Tidak')}
-async function jadwalMsg(mid){const n=Date.now(),js=(await DB.all('jadwal')).filter(y=>y.mapelId==mid&&y.mulai&&y.selesai);if(!js.length||js.some(y=>n>=+new Date(y.mulai)&&n<=+new Date(y.selesai)))return'';const f=d=>new Date(d).toLocaleString('id-ID');return'Ujian belum dibuka atau sudah ditutup.\nJadwal: '+f(js[0].mulai)+' s.d. '+f(js[0].selesai)+'\nJam perangkat Anda sekarang: '+f(n)}
+async function jadwalMsg(mid){return''}
 async function tokOK(t,mid){if(t===C.token)return true;return(await DB.all('jadwal')).some(j=>j.token===t&&(!mid||j.mapelId==mid))}
 
 /* ====== HALAMAN DEPAN PESERTA ====== */
